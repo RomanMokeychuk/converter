@@ -93,7 +93,7 @@
 
   .toast{position:fixed; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translate(-50%,20px); opacity:0;
          background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:999px; font-size:14px; font-weight:600;
-         transition:.2s; pointer-events:none}
+         transition:.2s; pointer-events:none; white-space:nowrap}
   .toast.show{opacity:1; transform:translate(-50%,0)}
   /* --- вкладки и дата --- */
   .tabs{display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:16px; background:var(--chip); margin-bottom:12px}
@@ -124,10 +124,8 @@
   .check{display:flex; align-items:center; gap:8px; margin-top:10px; font-size:15px; cursor:pointer}
   .check input{width:20px; height:20px; accent-color:var(--gold2); margin:0}
 
-  .hint{min-height:0; margin:6px 4px 0; font-size:14px; color:var(--muted)}
   .hint:empty{display:none}
-  .withvat{margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--card); font-size:15px}
-  .withvat b{font-size:20px; color:var(--accent)}
+  .withvat{margin-top:10px; padding:10px 6px; border-radius:12px; background:var(--card); font-size:15px}
   .withvat small{display:block; color:var(--muted); font-size:12px; margin-top:2px}
   .showin{display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:12px; border-top:1px solid var(--line)}
   .showin .cap{margin:0}
@@ -135,18 +133,34 @@
                  font:600 15px -apple-system,BlinkMacSystemFont,sans-serif; cursor:pointer; outline:none}
 
   /* --- маржа: итог --- */
-  .total{display:block; width:100%; padding:18px; text-align:left}
-  .total .cap{display:block}
-  .total .big{display:block; font-size:38px; font-weight:800; letter-spacing:-.02em; margin:2px 0}
-  .total .sub{font-size:14px; color:var(--muted)}
+  .total{padding:18px 14px 14px}
+  .total > .cap{display:flex; align-items:center; gap:4px; padding:0 4px; margin-bottom:6px}
+  .pair{display:flex; flex-wrap:wrap; gap:6px; align-items:baseline}
+  .cp{position:relative; padding:4px 8px; border-radius:10px; font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;
+      font-variant-numeric:tabular-nums; font-weight:600; transition:background .15s; white-space:nowrap; text-align:right}
+  .cp:hover{background:var(--chip)}
+  .cp:active{transform:scale(.97)}
+  .cp:focus{outline:none} .cp:focus-visible{outline:2px solid var(--gold2)}
+  .cp.big{font-size:36px; font-weight:800; letter-spacing:-.02em; padding:2px 6px}
+  .cp.big2{font-size:22px; font-weight:700; padding:4px 8px; background:var(--soft)}
+  .cp.mid{font-size:20px; font-weight:700; color:var(--accent)}
+  .cp.mid.alt{font-size:16px; color:var(--muted)}
+  .cp.alt{color:var(--muted); font-weight:500; font-size:14px}
+  .hint{margin:4px 0 0} .hint .cp{padding:3px 6px}
+  .withvat .cap{display:block; margin:0 0 2px 8px}
+  .withvat small{margin-left:8px}
+  .amts{display:flex; flex-direction:column; align-items:flex-end}
+  .amts .cp{padding:2px 6px; margin-right:-6px}
+  .amts .cp.alt{font-size:13px}
+  .tip{padding:10px 18px 14px; text-align:center; font-size:12px; color:var(--muted); border-top:1px solid var(--line)}
   .pos{color:#1E9E5A} .neg{color:var(--err)}
   @media (prefers-color-scheme: dark){ .pos{color:#3DDC84} }
   .badge{display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; font-size:13px; font-weight:700; background:var(--chip)}
-  .line{display:flex; justify-content:space-between; gap:12px; padding:11px 18px; border-top:1px solid var(--line); font-size:15px}
+  .line{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 18px; border-top:1px solid var(--line); font-size:15px}
   .line span:first-child{color:var(--muted); white-space:nowrap}
   .line span:last-child{text-align:right}
   .line small{display:block; color:var(--muted); font-size:12px}
-  .line.strong span{color:var(--ink); font-weight:700}
+  .line.strong > span:first-child{color:var(--ink); font-weight:700} .line.strong .cp:not(.alt){font-weight:800}
 
   @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important} }
 </style>
@@ -451,12 +465,16 @@
   const hasRate = c => !!(rates && rates[c]);
   // перевод суммы из валюты cur в валюту to по курсу НБУ (null — нет курса)
   const conv = (v, cur, to) => cur === to ? v : (hasRate(cur) && hasRate(to) ? v * rates[cur] / rates[to] : null);
-  // "≈ 9 288,38 EUR" — если валюта отличается от выбранной для показа
-  function alsoIn(v, cur){
+  // кнопка-сумма: нажатие копирует число
+  const cp = (v, cur, cls = '', sign = '') =>
+    `<button type="button" class="cp ${cls}" data-copy="${esc(Math.abs(v).toFixed(2).replace('.', ','))}" data-label="${esc(fmt(Math.abs(v), 2) + ' ' + cur)}" title="Скопировать">` +
+    `${sign ? sign + ' ' : ''}${esc(fmt(v, 2))} ${esc(cur)}</button>`;
+  // та же сумма в выбранной валюте (пусто, если валюта та же)
+  function alsoCp(v, cur, cls = 'alt'){
     const sc = m.showCur.value;
     if (!v || cur === sc) return '';
     const x = conv(v, cur, sc);
-    return x === null ? `нет курса ${sc}` : `≈ ${fmt(x, 2)} ${sc}`;
+    return x === null ? `<span class="cp alt">нет курса ${esc(sc)}</span>` : cp(x, sc, cls);
   }
 
   function calcMargin(){
@@ -469,14 +487,13 @@
     const kickVat = withVat ? kick * VAT : 0;
 
     // подсказки под полями
-    m.hClient.textContent = alsoIn(client, cCur);
-    m.hCarrier.textContent = alsoIn(carrier, pCur);
-    m.hKick.textContent = alsoIn(kick, kCur);
+    m.hClient.innerHTML = client ? alsoCp(client, cCur) : '';
+    m.hCarrier.innerHTML = carrier ? alsoCp(carrier, pCur) : '';
+    m.hKick.innerHTML = kick ? alsoCp(kick, kCur) : '';
     m.hKickVat.hidden = !(withVat && kick);
     if (withVat && kick) {
-      const also = alsoIn(kick + kickVat, kCur);
-      m.hKickVat.innerHTML = `С ПДВ: <b>${esc(fmt(kick + kickVat, 2))} ${esc(kCur)}</b>` +
-        `<small>${esc(fmt(kick, 2))} + ${esc(fmt(kickVat, 2))} ПДВ${also ? ' · ' + esc(also) : ''}</small>`;
+      m.hKickVat.innerHTML = `<span class="cap">С ПДВ</span><div class="pair">${cp(kick + kickVat, kCur, 'mid')}${alsoCp(kick + kickVat, kCur, 'mid alt')}</div>` +
+        `<small>${esc(fmt(kick, 2))} + ${esc(fmt(kickVat, 2))} ПДВ ${esc(kCur)}</small>`;
     }
 
     if (client === null || client <= 0) { m.out.innerHTML = '<div class="empty">Введите сумму клиента и перевозчика</div>'; return; }
@@ -489,12 +506,13 @@
     const pct = profit / client * 100;
     const cls = profit > 0.004 ? 'pos' : profit < -0.004 ? 'neg' : '';
 
-    // прибыль ещё и в гривне и в выбранной валюте
-    const extras = [];
-    for (const cur of ['UAH', sc]) {
-      if (cur === cCur || extras.some(e => e.cur === cur)) continue;
+    // прибыль: в валюте клиента + в выбранной валюте + в гривне
+    let pair = cp(profit, cCur, 'big ' + cls);
+    const shown = [cCur];
+    for (const cur of [sc, 'UAH']) {
+      if (shown.includes(cur)) continue;
       const x = conv(profit, cCur, cur);
-      if (x !== null) extras.push({ cur, text: `≈ ${fmt(x, 2)} ${cur}` });
+      if (x !== null) { pair += cp(x, cur, 'big2 ' + cls); shown.push(cur); }
     }
 
     const lines = [
@@ -509,19 +527,23 @@
       }
     }
 
-    let html = `<button type="button" class="total" id="mTotal" title="Нажмите, чтобы скопировать">
-        <span class="cap">Прибыль</span>
-        <span class="big num ${cls}">${esc(fmt(profit, 2))} ${esc(cCur)}</span>
-        <span class="sub">${extras.map(e => esc(e.text) + ' · ').join('')}маржа<span class="badge ${cls}">${esc(fmt(pct, 1))}%</span></span>
-      </button>`;
+    let html = `<div class="total">
+        <div class="cap">Прибыль <span class="badge ${cls}">маржа ${esc(fmt(pct, 1))}%</span></div>
+        <div class="pair">${pair}</div>
+      </div>`;
     for (const [name, sign, v, cur, bold] of lines) {
-      const extra = alsoIn(v, cur);
       html += `<div class="line${bold ? ' strong' : ''}"><span>${esc(name)}</span>` +
-              `<span class="num">${sign} ${esc(fmt(v, 2))} ${esc(cur)}${extra ? `<small>${esc(extra)}</small>` : ''}</span></div>`;
+              `<span class="amts">${cp(v, cur, '', sign)}${alsoCp(v, cur)}</span></div>`;
     }
+    html += `<div class="tip">Нажмите на сумму, чтобы скопировать</div>`;
     m.out.innerHTML = html;
-    $('mTotal').addEventListener('click', () => copy(profit.toFixed(2).replace('.', ','), `${fmt(profit, 2)} ${cCur}`));
   }
+
+  // копирование любой суммы по нажатию
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button.cp');
+    if (b) copy(b.dataset.copy, b.dataset.label);
+  });
 
   // ---------- вкладки ----------
   const tabBtns = document.querySelectorAll('.tabs button');

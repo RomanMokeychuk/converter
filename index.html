@@ -95,6 +95,48 @@
          background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:999px; font-size:14px; font-weight:600;
          transition:.2s; pointer-events:none}
   .toast.show{opacity:1; transform:translate(-50%,0)}
+  /* --- вкладки и дата --- */
+  .tabs{display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:16px; background:var(--chip); margin-bottom:12px}
+  .tabs button{height:38px; border-radius:12px; font-weight:600; font-size:15px; color:var(--muted); transition:.2s}
+  .tabs button[aria-selected="true"]{background:var(--card); color:var(--ink); box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .datebar{display:flex; justify-content:space-between; align-items:center; gap:8px; margin:0 4px 12px}
+  .card > .cap{display:block; margin-bottom:6px}
+
+  /* --- маржа: форма --- */
+  .form{display:flex; flex-direction:column; gap:14px}
+  .f .cap{display:block; margin-bottom:6px}
+  .money{display:flex; align-items:center; border:1px solid var(--line); border-radius:14px; background:var(--soft); transition:border-color .2s}
+  .money:focus-within{border-color:var(--gold2)}
+  .money input{flex:1; min-width:0; height:52px; padding:0 14px; border:0; outline:none; background:none; font-size:24px; font-weight:700}
+  .money input::placeholder{color:var(--line)}
+  .money select{flex:0 0 auto; height:36px; margin-right:8px; padding:0 8px; border:0; border-radius:10px; background:var(--chip);
+                color:var(--accent); font:600 15px -apple-system,BlinkMacSystemFont,sans-serif; cursor:pointer; outline:none}
+  .switch{display:flex; align-items:center; gap:10px; font-weight:600; cursor:pointer; user-select:none}
+  .switch input{position:absolute; opacity:0}
+  .track{position:relative; width:46px; height:28px; border-radius:999px; background:var(--chip); transition:.2s; flex:0 0 auto}
+  .track::after{content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff;
+                box-shadow:0 1px 3px rgba(0,0,0,.25); transition:.2s}
+  .switch input:checked + .track{background:linear-gradient(135deg,var(--gold1),var(--gold2))}
+  .switch input:checked + .track::after{transform:translateX(18px)}
+  .switch input:focus-visible + .track{outline:2px solid var(--gold2); outline-offset:2px}
+  .kick{padding:14px; margin-top:-4px; border-radius:16px; background:var(--soft); animation:in .2s ease both}
+  .kick .money{background:var(--card)}
+  .check{display:flex; align-items:center; gap:8px; margin-top:10px; font-size:15px; cursor:pointer}
+  .check input{width:20px; height:20px; accent-color:var(--gold2); margin:0}
+
+  /* --- маржа: итог --- */
+  .total{display:block; width:100%; padding:18px; text-align:left}
+  .total .cap{display:block}
+  .total .big{display:block; font-size:38px; font-weight:800; letter-spacing:-.02em; margin:2px 0}
+  .total .sub{font-size:14px; color:var(--muted)}
+  .pos{color:#1E9E5A} .neg{color:var(--err)}
+  @media (prefers-color-scheme: dark){ .pos{color:#3DDC84} }
+  .badge{display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; font-size:13px; font-weight:700; background:var(--chip)}
+  .line{display:flex; justify-content:space-between; gap:12px; padding:11px 18px; border-top:1px solid var(--line); font-size:15px}
+  .line span:first-child{color:var(--muted); white-space:nowrap}
+  .line span:last-child{text-align:right}
+  .line small{display:block; color:var(--muted); font-size:12px}
+
   @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important} }
 </style>
 </head>
@@ -102,25 +144,60 @@
 <div class="app">
   <header>
     <img src="icons/logo.svg" alt="" width="44" height="44">
-    <div class="brand"><b>Курсор</b><span>Курсы НБУ в один тап</span></div>
+    <div class="brand"><b>Курсор</b><span>Курсы НБУ и маржа в один тап</span></div>
   </header>
 
-  <section class="card">
-    <div class="top">
-      <label class="cap" for="amount">Сумма</label>
-      <div class="date">
-        <input type="date" id="datePicker" min="1996-01-06" aria-label="Дата курса НБУ">
-        <button type="button" class="pill" id="todayBtn">Сегодня</button>
-      </div>
-    </div>
-    <div class="amount">
-      <input id="amount" class="num" inputmode="decimal" autocomplete="off" placeholder="0" autofocus>
-      <span class="code" id="fromCode">USD</span>
-    </div>
-    <div class="chips" id="chips" role="radiogroup" aria-label="Валюта"></div>
-  </section>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="conv">Конвертер</button>
+    <button type="button" role="tab" data-tab="margin">Маржа</button>
+  </nav>
 
-  <section class="list" id="results" aria-live="polite"></section>
+  <div class="datebar">
+    <span class="cap">Курс НБУ на</span>
+    <div class="date">
+      <input type="date" id="datePicker" min="1996-01-06" aria-label="Дата курса НБУ">
+      <button type="button" class="pill" id="todayBtn">Сегодня</button>
+    </div>
+  </div>
+
+  <!-- ============ КОНВЕРТЕР ============ -->
+  <div class="panel" id="panel-conv" role="tabpanel">
+    <section class="card">
+      <label class="cap" for="amount">Сумма</label>
+      <div class="amount">
+        <input id="amount" class="num" inputmode="decimal" autocomplete="off" placeholder="0">
+        <span class="code" id="fromCode">USD</span>
+      </div>
+      <div class="chips" id="chips" role="radiogroup" aria-label="Валюта"></div>
+    </section>
+    <section class="list" id="results" aria-live="polite"></section>
+  </div>
+
+  <!-- ============ МАРЖА ============ -->
+  <div class="panel" id="panel-margin" role="tabpanel" hidden>
+    <section class="card form">
+      <div class="f">
+        <label class="cap" for="mClient">Клиент платит</label>
+        <div class="money"><input id="mClient" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="mClientCur" aria-label="Валюта клиента"></select></div>
+      </div>
+      <div class="f">
+        <label class="cap" for="mCarrier">Перевозчику</label>
+        <div class="money"><input id="mCarrier" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="mCarrierCur" aria-label="Валюта перевозчика"></select></div>
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" id="mHasKick"><span class="track"></span><span>Есть откат</span>
+      </label>
+      <div class="f kick" id="kickBox" hidden>
+        <label class="cap" for="mKick">Откат</label>
+        <div class="money"><input id="mKick" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="mKickCur" aria-label="Валюта отката"></select></div>
+        <label class="check"><input type="checkbox" id="mKickVat"><span>Добавить ПДВ <b id="vatPct">20%</b> к откату</span></label>
+      </div>
+    </section>
+
+    <section class="list profit" id="mResult" aria-live="polite"></section>
+  </div>
+
   <footer id="status" role="status">Загрузка…</footer>
 </div>
 <div class="toast" id="toast"></div>
@@ -233,6 +310,7 @@
       setStatus('Не удалось загрузить курсы НБУ. ', true);
     }
     convert();
+    calcMargin();
   }
 
   function setStatus(text, isError){
@@ -313,7 +391,98 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
   }
 
+  // ---------- маржа ----------
+  const VAT = 0.20;                                   // ставка ПДВ
+  const m = {
+    client:$('mClient'), clientCur:$('mClientCur'), carrier:$('mCarrier'), carrierCur:$('mCarrierCur'),
+    hasKick:$('mHasKick'), kick:$('mKick'), kickCur:$('mKickCur'), kickVat:$('mKickVat'),
+    box:$('kickBox'), out:$('mResult')
+  };
+  $('vatPct').textContent = Math.round(VAT * 100) + '%';
+
+  function initMargin(){
+    const saved = store.get('nbu.margin') || {};
+    for (const sel of [m.clientCur, m.carrierCur, m.kickCur])
+      for (const [code, [flag]] of Object.entries(myCurrencies)) sel.add(new Option(`${flag} ${code}`, code));
+    const pick = (sel, v) => { sel.value = myCurrencies[v] ? v : 'UAH'; };
+    pick(m.clientCur, saved.clientCur); pick(m.carrierCur, saved.carrierCur); pick(m.kickCur, saved.kickCur);
+    m.hasKick.checked = !!saved.hasKick;
+    m.kickVat.checked = !!saved.kickVat;
+    m.box.hidden = !m.hasKick.checked;
+
+    for (const el of [m.client, m.carrier, m.kick]) el.addEventListener('input', calcMargin);
+    for (const el of [m.clientCur, m.carrierCur, m.kickCur, m.kickVat]) el.addEventListener('change', () => { saveMargin(); calcMargin(); });
+    m.hasKick.addEventListener('change', () => {
+      m.box.hidden = !m.hasKick.checked;
+      if (m.hasKick.checked) m.kick.focus();
+      saveMargin(); calcMargin();
+    });
+  }
+  function saveMargin(){
+    store.set('nbu.margin', { clientCur:m.clientCur.value, carrierCur:m.carrierCur.value, kickCur:m.kickCur.value,
+                              hasKick:m.hasKick.checked, kickVat:m.kickVat.checked });
+  }
+
+  function calcMargin(){
+    const cCur = m.clientCur.value, pCur = m.carrierCur.value, kCur = m.kickCur.value;
+    const client = parseAmount(m.client.value);
+    const carrier = parseAmount(m.carrier.value) || 0;
+    const useKick = m.hasKick.checked;
+    const kick = useKick ? (parseAmount(m.kick.value) || 0) : 0;
+    const kickVat = useKick && m.kickVat.checked ? kick * VAT : 0;
+
+    if (client === null || client <= 0) { m.out.innerHTML = '<div class="empty">Введите сумму клиента и перевозчика</div>'; return; }
+
+    const need = [cCur, pCur].concat(useKick ? [kCur] : []);
+    const lacking = need.filter(c => !rates || !rates[c]);
+    if (lacking.length) { m.out.innerHTML = `<div class="empty">Нет курса НБУ: ${[...new Set(lacking)].join(', ')}</div>`; return; }
+
+    const uah = (v, cur) => v * rates[cur];
+    const inC = (v, cur) => uah(v, cur) / rates[cCur];        // перевод в валюту клиента
+
+    const profitUah = uah(client, cCur) - uah(carrier, pCur) - uah(kick + kickVat, kCur);
+    const profit = profitUah / rates[cCur];
+    const pct = profit / client * 100;
+    const cls = profit > 0.004 ? 'pos' : profit < -0.004 ? 'neg' : '';
+
+    const lines = [
+      ['Клиент платит', '+', client, cCur],
+      ['Перевозчику', '−', carrier, pCur]
+    ];
+    if (useKick) {
+      lines.push(['Откат', '−', kick, kCur]);
+      if (m.kickVat.checked) lines.push([`ПДВ ${Math.round(VAT*100)}% на откат`, '−', kickVat, kCur]);
+    }
+
+    const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+    let html = `<button type="button" class="total" id="mTotal" title="Нажмите, чтобы скопировать">
+        <span class="cap">Прибыль</span>
+        <span class="big num ${cls}">${esc(fmt(profit, 2))} ${esc(cCur)}</span>
+        <span class="sub">${cCur !== 'UAH' ? '≈ ' + esc(fmt(profitUah, 2)) + ' UAH · ' : ''}маржа<span class="badge ${cls}">${esc(fmt(pct, 1))}%</span></span>
+      </button>`;
+    for (const [name, sign, v, cur] of lines) {
+      const extra = cur !== cCur && v ? `<small>≈ ${esc(fmt(inC(v, cur), 2))} ${esc(cCur)}</small>` : '';
+      html += `<div class="line"><span>${esc(name)}</span><span class="num">${sign} ${esc(fmt(v, 2))} ${esc(cur)}${extra}</span></div>`;
+    }
+    m.out.innerHTML = html;
+    $('mTotal').addEventListener('click', () => copy(profit.toFixed(2).replace('.', ','), `${fmt(profit, 2)} ${cCur}`));
+  }
+
+  // ---------- вкладки ----------
+  const tabBtns = document.querySelectorAll('.tabs button');
+  function showTab(tab, focus){
+    if (tab !== 'margin') tab = 'conv';
+    tabBtns.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+    $('panel-conv').hidden = tab !== 'conv';
+    $('panel-margin').hidden = tab !== 'margin';
+    store.set('nbu.tab', tab);
+    if (focus) (tab === 'conv' ? amountInput : m.client).focus({ preventScroll: true });
+  }
+  tabBtns.forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab, true)));
+
   // ---------- старт ----------
+  initMargin();
+  showTab(location.hash === '#margin' ? 'margin' : store.get('nbu.tab'), true);
   renderChips();
   dateInput.value = todayIso();
   dateInput.max = shiftIso(todayIso(), 1);

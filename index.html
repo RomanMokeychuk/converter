@@ -3,84 +3,140 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
-<title>Конвертер НБУ</title>
+<title>Курсор — курсы НБУ</title>
+<meta name="description" content="Конвертер валют по официальному курсу НБУ">
+<meta name="theme-color" content="#F6F1E9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Курсор">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://bank.gov.ua" crossorigin>
 <style>
   :root{
-    --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --label:#666; --muted:#8e8e93;
-    --border:#d1d1d6; --item:#f9f9fb; --item-border:#e5e5ea; --accent:#007aff; --accent-bg:#eaf2fe; --err:#d70015;
+    --bg:#F6F1E9; --card:#FFFFFF; --ink:#1B1712; --muted:#8A8178; --line:#ECE4D8; --soft:#FAF6F0;
+    --gold1:#FFCB57; --gold2:#E8792B; --accent:#C25E12; --chip:#F1E9DD;
+    --shadow:0 1px 2px rgba(60,40,10,.04), 0 10px 30px rgba(60,40,10,.07);
+    --err:#C62828;
   }
   @media (prefers-color-scheme: dark){
-    :root{ --bg:#1c1c1e; --card:#2c2c2e; --text:#f2f2f7; --label:#aeaeb2; --muted:#8e8e93;
-           --border:#48484a; --item:#3a3a3c; --item-border:#48484a; --accent:#0a84ff; --accent-bg:#1f3350; --err:#ff453a; }
+    :root{ --bg:#121110; --card:#1D1B19; --ink:#F5EFE6; --muted:#9A9087; --line:#2E2A26; --soft:#24211E;
+           --accent:#FFB648; --chip:#2A2623; --shadow:0 10px 30px rgba(0,0,0,.35); --err:#FF6B6B; }
   }
-  *{box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  body{background:var(--bg); color:var(--text); margin:0; display:flex; justify-content:center;
-       padding:max(16px,env(safe-area-inset-top)) 16px 24px}
-  .card{background:var(--card); padding:20px; border-radius:18px; width:100%; max-width:400px; box-shadow:0 4px 20px rgba(0,0,0,.08)}
-  h2{text-align:center; margin:0 0 16px; font-size:20px}
-  .field{margin-bottom:14px}
-  label,.lbl{font-size:12px; font-weight:600; color:var(--label); display:block; margin-bottom:5px; text-transform:uppercase}
-  .row{display:flex; gap:8px}
-  input,select,button{font:inherit; color:inherit}
-  input,select{width:100%; min-width:0; padding:12px; font-size:16px; border:1px solid var(--border); border-radius:10px; outline:none; background:var(--card)}
-  input:focus,select:focus{border-color:var(--accent)}
-  button{cursor:pointer; border:0; border-radius:10px; background:var(--accent-bg); color:var(--accent); font-weight:600; font-size:15px; padding:0 14px; white-space:nowrap}
-  .res-item{display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; padding:10px 12px;
-            background:var(--item); border:1px solid var(--item-border); border-radius:10px; margin-bottom:8px; text-align:left; font-weight:400; color:var(--text)}
-  .res-item:active{transform:scale(.99)}
-  .res-name{font-weight:600; font-size:14px}
-  .res-rate{display:block; font-size:11px; color:var(--muted); margin-top:2px}
-  .res-val{font-weight:700; font-size:17px; color:var(--accent); font-variant-numeric:tabular-nums; text-align:right}
-  .res-item.copied .res-val::after{content:" ✓"}
-  .empty{padding:12px; text-align:center; color:var(--muted); font-size:14px}
-  .info{font-size:12px; color:var(--muted); text-align:center; margin-top:12px}
-  .info.err{color:var(--err)}
-  .info button{background:none; padding:0; font-size:12px; text-decoration:underline}
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{background:var(--bg)}
+  body{margin:0; color:var(--ink); min-height:100vh;
+       font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+       padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
+       background:
+         radial-gradient(600px 300px at 85% -60px, color-mix(in srgb,var(--gold1) 28%,transparent), transparent 70%),
+         var(--bg);
+       background-repeat:no-repeat}
+  .num{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif; font-variant-numeric:tabular-nums}
+  .app{max-width:440px; margin:0 auto}
+  button,input{font:inherit; color:inherit}
+  button{cursor:pointer; border:0; background:none; padding:0}
+
+  /* --- шапка --- */
+  header{display:flex; align-items:center; gap:12px; margin:4px 4px 18px}
+  header img{width:44px; height:44px; border-radius:12px; box-shadow:0 4px 14px rgba(232,121,43,.35)}
+  .brand b{display:block; font-size:22px; letter-spacing:-.02em}
+  .brand span{font-size:13px; color:var(--muted)}
+
+  /* --- карточка ввода --- */
+  .card{background:var(--card); border-radius:24px; box-shadow:var(--shadow); padding:18px}
+  .top{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px}
+  .cap{font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+  .date{display:flex; gap:6px; align-items:center}
+  .date input{height:34px; padding:0 10px; border:1px solid var(--line); border-radius:999px; background:var(--soft);
+              font-size:14px; outline:none; color-scheme:light dark}
+  .date input:focus{border-color:var(--gold2)}
+  .pill{height:34px; padding:0 12px; border-radius:999px; background:var(--chip); font-size:13px; font-weight:600}
+  .pill[aria-pressed="true"]{color:var(--accent)}
+
+  .amount{display:flex; align-items:baseline; gap:10px; border-bottom:2px solid var(--line); padding:4px 0 8px; transition:border-color .2s}
+  .amount:focus-within{border-color:var(--gold2)}
+  .amount input{flex:1; min-width:0; border:0; outline:none; background:none; font-size:44px; font-weight:700; letter-spacing:-.02em; padding:0}
+  .amount input::placeholder{color:var(--line)}
+  .amount .code{font-size:20px; font-weight:700; color:var(--accent)}
+
+  .chips{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:14px}
+  .chip{display:flex; align-items:center; justify-content:center; gap:6px; height:38px; padding:0 14px; border-radius:999px;
+        background:var(--chip); font-weight:600; font-size:15px; transition:transform .15s, background .2s, color .2s}
+  .chip:active{transform:scale(.96)}
+  .chip[aria-checked="true"]{background:linear-gradient(135deg,var(--gold1),var(--gold2)); color:#1B1712;
+        box-shadow:0 4px 12px rgba(232,121,43,.3)}
+
+  /* --- результаты --- */
+  .list{margin-top:14px; background:var(--card); border-radius:24px; box-shadow:var(--shadow); overflow:hidden}
+  .row{display:flex; align-items:center; gap:12px; width:100%; padding:14px 18px; text-align:left;
+       border-top:1px solid var(--line); transition:background .15s; animation:in .25s ease both}
+  .row:first-child{border-top:0}
+  .row:hover{background:var(--soft)}
+  .row:active{background:var(--chip)}
+  .flag{flex:0 0 40px; height:40px; border-radius:50%; background:var(--soft); display:grid; place-items:center; font-size:22px}
+  .who{flex:1; min-width:0}
+  .who b{display:block; font-size:16px}
+  .who small{display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .val{text-align:right; font-size:21px; font-weight:700; letter-spacing:-.01em}
+  .val small{display:block; font-size:11px; font-weight:500; color:var(--muted); letter-spacing:0}
+  .empty{padding:26px 18px; text-align:center; color:var(--muted); font-size:15px}
+  @keyframes in{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+
+  footer{margin:14px 8px 0; text-align:center; font-size:12px; color:var(--muted)}
+  footer.err{color:var(--err)}
+  footer button{color:var(--accent); font-size:12px; text-decoration:underline}
+
+  .toast{position:fixed; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translate(-50%,20px); opacity:0;
+         background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:999px; font-size:14px; font-weight:600;
+         transition:.2s; pointer-events:none}
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important} }
 </style>
 </head>
 <body>
+<div class="app">
+  <header>
+    <img src="icons/logo.svg" alt="" width="44" height="44">
+    <div class="brand"><b>Курсор</b><span>Курсы НБУ в один тап</span></div>
+  </header>
 
-<div class="card">
-  <h2>Конвертер НБУ</h2>
-
-  <div class="field">
-    <label for="datePicker">Дата курса НБУ:</label>
-    <div class="row">
-      <input type="date" id="datePicker" min="1996-01-06">
-      <button type="button" id="todayBtn">Сегодня</button>
+  <section class="card">
+    <div class="top">
+      <label class="cap" for="amount">Сумма</label>
+      <div class="date">
+        <input type="date" id="datePicker" min="1996-01-06" aria-label="Дата курса НБУ">
+        <button type="button" class="pill" id="todayBtn">Сегодня</button>
+      </div>
     </div>
-  </div>
+    <div class="amount">
+      <input id="amount" class="num" inputmode="decimal" autocomplete="off" placeholder="0" autofocus>
+      <span class="code" id="fromCode">USD</span>
+    </div>
+    <div class="chips" id="chips" role="radiogroup" aria-label="Валюта"></div>
+  </section>
 
-  <div class="field">
-    <label for="amount">Сумма:</label>
-    <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" autofocus>
-  </div>
-
-  <div class="field">
-    <label for="fromCurr">Валюта:</label>
-    <select id="fromCurr"></select>
-  </div>
-
-  <div class="lbl" style="margin-top:18px">Результат конвертации:</div>
-  <div id="results"></div>
-  <div class="info" id="status" role="status" aria-live="polite">Загрузка...</div>
+  <section class="list" id="results" aria-live="polite"></section>
+  <footer id="status" role="status">Загрузка…</footer>
 </div>
+<div class="toast" id="toast"></div>
 
 <script>
 (() => {
   'use strict';
 
-  // Ваш список валют — добавляйте/убирайте коды здесь:
+  // Ваш список валют — добавляйте/убирайте здесь: код: [флаг, название]
   const myCurrencies = {
-    UAH: '🇺🇦 Гривна (UAH)',
-    USD: '🇺🇸 Доллар (USD)',
-    EUR: '🇪🇺 Евро (EUR)',
-    PLN: '🇵🇱 Злотый (PLN)',
-    TRY: '🇹🇷 Лира (TRY)',
-    RON: '🇷🇴 Лей (RON)'
+    UAH: ['🇺🇦', 'Гривна'],
+    USD: ['🇺🇸', 'Доллар США'],
+    EUR: ['🇪🇺', 'Евро'],
+    PLN: ['🇵🇱', 'Польский злотый'],
+    TRY: ['🇹🇷', 'Турецкая лира'],
+    RON: ['🇷🇴', 'Румынский лей']
   };
 
   const API = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange';
@@ -88,22 +144,21 @@
   const CACHE_MAX_DAYS = 60;
 
   const $ = id => document.getElementById(id);
-  const dateInput = $('datePicker'), amountInput = $('amount'), select = $('fromCurr'),
-        resDiv = $('results'), statusEl = $('status');
+  const dateInput = $('datePicker'), amountInput = $('amount'), chipsEl = $('chips'),
+        resEl = $('results'), statusEl = $('status'), fromCodeEl = $('fromCode'),
+        todayBtn = $('todayBtn'), toastEl = $('toast');
 
-  // localStorage может быть недоступен (приватный режим) — тогда просто без кеша
   const store = {
     get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
     del(k){ try { localStorage.removeItem(k); } catch {} }
   };
 
-  let rates = null;          // { UAH:1, USD:41.5, ... } на текущую дату; null — курсов нет
-  let rateDate = '';         // дата курса из ответа НБУ, "30.11.2026"
-  let ctrl = null;           // для отмены устаревших запросов
+  let rates = null, from = myCurrencies[store.get('nbu.from')] ? store.get('nbu.from') : 'USD';
+  let ctrl = null;
   const mem = new Map();
 
-  // ---------- даты (локальное время, без сдвига UTC) ----------
+  // ---------- даты ----------
   const pad = n => String(n).padStart(2,'0');
   const isoLocal = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const shiftIso = (iso, days) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + days); return isoLocal(d); };
@@ -113,8 +168,9 @@
   // ---------- числа ----------
   const nf = {};
   const fmt = (n, d) => (nf[d] ||= new Intl.NumberFormat('uk-UA', { minimumFractionDigits:d, maximumFractionDigits:d })).format(n);
+  const fmtRate = n => fmt(n, n >= 100 ? 2 : 4);
 
-  // "1 500,50", "1500.5", а также "1500+250", "3*1200"
+  // "1 500,50", "1500.5", "1500+250", "3*1200"
   function parseAmount(raw){
     const s = raw.replace(/[\s ]/g, '').replace(/,/g, '.');
     if (!s) return null;
@@ -124,7 +180,7 @@
     catch { return null; }
   }
 
-  // ---------- загрузка курсов ----------
+  // ---------- курсы ----------
   function pruneCache(){
     try {
       const keys = Object.keys(localStorage).filter(k => k.startsWith(CACHE_PREFIX)).sort();
@@ -132,7 +188,6 @@
     } catch {}
   }
 
-  // Курс НБУ на прошедшую дату не меняется — кешируем навсегда (последние 60 дат)
   async function fetchDay(iso, signal){
     if (mem.has(iso)) return mem.get(iso);
     const cached = store.get(CACHE_PREFIX + iso);
@@ -141,7 +196,7 @@
     const res = await fetch(`${API}?date=${iso.replace(/-/g, '')}&json`, { signal });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const arr = await res.json();
-    if (!Array.isArray(arr) || !arr.length) return null;     // курс на дату ещё не установлен
+    if (!Array.isArray(arr) || !arr.length) return null;
 
     const r = { UAH: 1 };
     for (const item of arr) if (myCurrencies[item.cc]) r[item.cc] = item.rate;
@@ -154,34 +209,34 @@
 
   async function fetchRates(){
     const iso = dateInput.value || todayIso();
+    todayBtn.setAttribute('aria-pressed', iso === todayIso());
     if (ctrl) ctrl.abort();
     ctrl = new AbortController();
     const { signal } = ctrl;
-    setStatus('Загрузка курсов НБУ...');
+    setStatus('Загрузка курсов НБУ…');
 
     try {
       let day = null, used = iso;
-      // На будущую дату курса ещё нет — берём ближайший предыдущий
       for (let i = 0; i < 7 && !day; i++) { used = shiftIso(iso, -i); day = await fetchDay(used, signal); }
       if (signal.aborted) return;
       if (!day) throw new Error('empty');
 
-      rates = day.rates; rateDate = day.date;
+      rates = day.rates;
       const missing = Object.keys(myCurrencies).filter(c => !rates[c]);
-      let msg = `Курс НБУ на ${rateDate}`;
-      if (used !== iso) msg += ` (на ${ruDate(iso)} ещё не установлен)`;
+      let msg = `Официальный курс НБУ на ${day.date}`;
+      if (used !== iso) msg += ` · на ${ruDate(iso)} ещё не установлен`;
       if (missing.length) msg += ` · нет курса: ${missing.join(', ')}`;
       setStatus(msg);
     } catch (e) {
       if (e.name === 'AbortError') return;
-      rates = null;                    // не показываем старые курсы под новой датой
-      setStatus('Ошибка загрузки курсов НБУ. ', true);
+      rates = null;
+      setStatus('Не удалось загрузить курсы НБУ. ', true);
     }
     convert();
   }
 
   function setStatus(text, isError){
-    statusEl.className = 'info' + (isError ? ' err' : '');
+    statusEl.className = isError ? 'err' : '';
     statusEl.textContent = text;
     if (isError) {
       const b = document.createElement('button');
@@ -190,65 +245,85 @@
     }
   }
 
+  // ---------- выбор валюты ----------
+  function renderChips(){
+    const frag = document.createDocumentFragment();
+    for (const [code, [flag]] of Object.entries(myCurrencies)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.code = code;
+      b.setAttribute('role', 'radio');
+      b.textContent = `${flag} ${code}`;
+      frag.append(b);
+    }
+    chipsEl.replaceChildren(frag);
+    markChips();
+  }
+  function markChips(){
+    for (const b of chipsEl.children) b.setAttribute('aria-checked', b.dataset.code === from);
+    fromCodeEl.textContent = from;
+  }
+  chipsEl.addEventListener('click', e => {
+    const b = e.target.closest('.chip');
+    if (!b || b.dataset.code === from) return;
+    from = b.dataset.code;
+    store.set('nbu.from', from);
+    markChips(); convert();
+    amountInput.focus({ preventScroll: true });
+  });
+
   // ---------- расчёт ----------
   function convert(){
     const amount = parseAmount(amountInput.value);
-    const from = select.value;
 
-    if (!rates || amount === null || amount <= 0 || !rates[from]) {
-      resDiv.innerHTML = '<div class="empty">' + (rates ? 'Введите сумму' : '—') + '</div>';
-      return;
-    }
+    if (!rates || !rates[from]) { resEl.innerHTML = '<div class="empty">—</div>'; return; }
 
-    const uah = amount * rates[from];
     const frag = document.createDocumentFragment();
+    const has = amount !== null && amount > 0;
 
-    for (const code of Object.keys(myCurrencies)) {
-      if (code === from || !rates[code]) continue;      // нет курса — не показываем ложное значение
-      const value = uah / rates[code];
-      const cross = rates[from] / rates[code];           // 1 from = X code
+    for (const [code, [flag, name]] of Object.entries(myCurrencies)) {
+      if (code === from || !rates[code]) continue;
+      const cross = rates[from] / rates[code];
+      const value = has ? amount * cross : null;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'res-item';
-      btn.title = 'Нажмите, чтобы скопировать';
-      btn.innerHTML =
-        `<span><span class="res-name"></span><span class="res-rate"></span></span><span class="res-val"></span>`;
-      btn.querySelector('.res-name').textContent = myCurrencies[code];
-      btn.querySelector('.res-rate').textContent = `1 ${from} = ${fmt(cross, 4)} ${code}`;
-      btn.querySelector('.res-val').textContent = fmt(value, 2);
-      btn.addEventListener('click', () => copy(value.toFixed(2).replace('.', ','), btn));
-      frag.append(btn);
+      const row = document.createElement('button');
+      row.type = 'button'; row.className = 'row';
+      row.innerHTML = '<span class="flag"></span><span class="who"><b></b><small></small></span><span class="val num"><span></span><small></small></span>';
+      row.querySelector('.flag').textContent = flag;
+      row.querySelector('.who b').textContent = code;
+      row.querySelector('.who small').textContent = name;
+      row.querySelector('.val > span').textContent = has ? fmt(value, 2) : '—';
+      row.querySelector('.val small').textContent = `1 ${from} = ${fmtRate(cross)}`;
+      if (has) row.addEventListener('click', () => copy(value.toFixed(2).replace('.', ','), `${fmt(value, 2)} ${code}`));
+      else row.addEventListener('click', () => amountInput.focus());
+      frag.append(row);
     }
-    resDiv.replaceChildren(frag);
+    resEl.replaceChildren(frag);
   }
 
-  async function copy(text, btn){
+  let toastTimer;
+  async function copy(text, label){
     try { await navigator.clipboard.writeText(text); }
     catch {
       const t = document.createElement('textarea'); t.value = text; document.body.append(t);
       t.select(); document.execCommand('copy'); t.remove();
     }
-    btn.classList.add('copied');
-    setTimeout(() => btn.classList.remove('copied'), 1200);
+    toastEl.textContent = `Скопировано: ${label}`;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
   }
 
   // ---------- старт ----------
-  for (const [code, name] of Object.entries(myCurrencies)) select.add(new Option(name, code));
-  select.value = myCurrencies[store.get('nbu.from')] ? store.get('nbu.from') : 'USD';
-
+  renderChips();
   dateInput.value = todayIso();
-  dateInput.max = shiftIso(todayIso(), 1);     // курс на завтра НБУ публикует после обеда
-
+  dateInput.max = shiftIso(todayIso(), 1);
   dateInput.addEventListener('change', fetchRates);
-  $('todayBtn').addEventListener('click', () => { dateInput.value = todayIso(); fetchRates(); });
+  todayBtn.addEventListener('click', () => { dateInput.value = todayIso(); fetchRates(); });
   amountInput.addEventListener('input', convert);
-  select.addEventListener('change', () => { store.set('nbu.from', select.value); convert(); });
 
   convert();
   fetchRates();
 })();
 </script>
-
 </body>
 </html>

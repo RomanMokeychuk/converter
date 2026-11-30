@@ -124,6 +124,16 @@
   .check{display:flex; align-items:center; gap:8px; margin-top:10px; font-size:15px; cursor:pointer}
   .check input{width:20px; height:20px; accent-color:var(--gold2); margin:0}
 
+  .hint{min-height:0; margin:6px 4px 0; font-size:14px; color:var(--muted)}
+  .hint:empty{display:none}
+  .withvat{margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--card); font-size:15px}
+  .withvat b{font-size:20px; color:var(--accent)}
+  .withvat small{display:block; color:var(--muted); font-size:12px; margin-top:2px}
+  .showin{display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:12px; border-top:1px solid var(--line)}
+  .showin .cap{margin:0}
+  .showin select{height:36px; padding:0 10px; border:0; border-radius:10px; background:var(--chip); color:var(--accent);
+                 font:600 15px -apple-system,BlinkMacSystemFont,sans-serif; cursor:pointer; outline:none}
+
   /* --- маржа: итог --- */
   .total{display:block; width:100%; padding:18px; text-align:left}
   .total .cap{display:block}
@@ -136,6 +146,7 @@
   .line span:first-child{color:var(--muted); white-space:nowrap}
   .line span:last-child{text-align:right}
   .line small{display:block; color:var(--muted); font-size:12px}
+  .line.strong span{color:var(--ink); font-weight:700}
 
   @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important} }
 </style>
@@ -179,10 +190,12 @@
       <div class="f">
         <label class="cap" for="mClient">Клиент платит</label>
         <div class="money"><input id="mClient" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="mClientCur" aria-label="Валюта клиента"></select></div>
+        <div class="hint num" id="hClient"></div>
       </div>
       <div class="f">
         <label class="cap" for="mCarrier">Перевозчику</label>
         <div class="money"><input id="mCarrier" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="mCarrierCur" aria-label="Валюта перевозчика"></select></div>
+        <div class="hint num" id="hCarrier"></div>
       </div>
 
       <label class="switch">
@@ -191,7 +204,14 @@
       <div class="f kick" id="kickBox" hidden>
         <label class="cap" for="mKick">Откат</label>
         <div class="money"><input id="mKick" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="mKickCur" aria-label="Валюта отката"></select></div>
+        <div class="hint num" id="hKick"></div>
         <label class="check"><input type="checkbox" id="mKickVat"><span>Добавить ПДВ <b id="vatPct">20%</b> к откату</span></label>
+        <div class="withvat num" id="hKickVat" hidden></div>
+      </div>
+
+      <div class="showin">
+        <label class="cap" for="mShowCur">Показывать также в</label>
+        <select id="mShowCur"></select>
       </div>
     </section>
 
@@ -396,22 +416,26 @@
   const m = {
     client:$('mClient'), clientCur:$('mClientCur'), carrier:$('mCarrier'), carrierCur:$('mCarrierCur'),
     hasKick:$('mHasKick'), kick:$('mKick'), kickCur:$('mKickCur'), kickVat:$('mKickVat'),
-    box:$('kickBox'), out:$('mResult')
+    showCur:$('mShowCur'), box:$('kickBox'), out:$('mResult'),
+    hClient:$('hClient'), hCarrier:$('hCarrier'), hKick:$('hKick'), hKickVat:$('hKickVat')
   };
-  $('vatPct').textContent = Math.round(VAT * 100) + '%';
+  const VAT_PCT = Math.round(VAT * 100) + '%';
+  $('vatPct').textContent = VAT_PCT;
 
   function initMargin(){
     const saved = store.get('nbu.margin') || {};
-    for (const sel of [m.clientCur, m.carrierCur, m.kickCur])
+    for (const sel of [m.clientCur, m.carrierCur, m.kickCur, m.showCur])
       for (const [code, [flag]] of Object.entries(myCurrencies)) sel.add(new Option(`${flag} ${code}`, code));
-    const pick = (sel, v) => { sel.value = myCurrencies[v] ? v : 'UAH'; };
-    pick(m.clientCur, saved.clientCur); pick(m.carrierCur, saved.carrierCur); pick(m.kickCur, saved.kickCur);
+    const pick = (sel, v, def) => { sel.value = myCurrencies[v] ? v : def; };
+    pick(m.clientCur, saved.clientCur, 'UAH'); pick(m.carrierCur, saved.carrierCur, 'UAH');
+    pick(m.kickCur, saved.kickCur, 'UAH'); pick(m.showCur, saved.showCur, 'EUR');
     m.hasKick.checked = !!saved.hasKick;
     m.kickVat.checked = !!saved.kickVat;
     m.box.hidden = !m.hasKick.checked;
 
     for (const el of [m.client, m.carrier, m.kick]) el.addEventListener('input', calcMargin);
-    for (const el of [m.clientCur, m.carrierCur, m.kickCur, m.kickVat]) el.addEventListener('change', () => { saveMargin(); calcMargin(); });
+    for (const el of [m.clientCur, m.carrierCur, m.kickCur, m.kickVat, m.showCur])
+      el.addEventListener('change', () => { saveMargin(); calcMargin(); });
     m.hasKick.addEventListener('change', () => {
       m.box.hidden = !m.hasKick.checked;
       if (m.hasKick.checked) m.kick.focus();
@@ -420,30 +444,58 @@
   }
   function saveMargin(){
     store.set('nbu.margin', { clientCur:m.clientCur.value, carrierCur:m.carrierCur.value, kickCur:m.kickCur.value,
-                              hasKick:m.hasKick.checked, kickVat:m.kickVat.checked });
+                              showCur:m.showCur.value, hasKick:m.hasKick.checked, kickVat:m.kickVat.checked });
+  }
+
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const hasRate = c => !!(rates && rates[c]);
+  // перевод суммы из валюты cur в валюту to по курсу НБУ (null — нет курса)
+  const conv = (v, cur, to) => cur === to ? v : (hasRate(cur) && hasRate(to) ? v * rates[cur] / rates[to] : null);
+  // "≈ 9 288,38 EUR" — если валюта отличается от выбранной для показа
+  function alsoIn(v, cur){
+    const sc = m.showCur.value;
+    if (!v || cur === sc) return '';
+    const x = conv(v, cur, sc);
+    return x === null ? `нет курса ${sc}` : `≈ ${fmt(x, 2)} ${sc}`;
   }
 
   function calcMargin(){
-    const cCur = m.clientCur.value, pCur = m.carrierCur.value, kCur = m.kickCur.value;
+    const cCur = m.clientCur.value, pCur = m.carrierCur.value, kCur = m.kickCur.value, sc = m.showCur.value;
     const client = parseAmount(m.client.value);
     const carrier = parseAmount(m.carrier.value) || 0;
     const useKick = m.hasKick.checked;
     const kick = useKick ? (parseAmount(m.kick.value) || 0) : 0;
-    const kickVat = useKick && m.kickVat.checked ? kick * VAT : 0;
+    const withVat = useKick && m.kickVat.checked;
+    const kickVat = withVat ? kick * VAT : 0;
+
+    // подсказки под полями
+    m.hClient.textContent = alsoIn(client, cCur);
+    m.hCarrier.textContent = alsoIn(carrier, pCur);
+    m.hKick.textContent = alsoIn(kick, kCur);
+    m.hKickVat.hidden = !(withVat && kick);
+    if (withVat && kick) {
+      const also = alsoIn(kick + kickVat, kCur);
+      m.hKickVat.innerHTML = `С ПДВ: <b>${esc(fmt(kick + kickVat, 2))} ${esc(kCur)}</b>` +
+        `<small>${esc(fmt(kick, 2))} + ${esc(fmt(kickVat, 2))} ПДВ${also ? ' · ' + esc(also) : ''}</small>`;
+    }
 
     if (client === null || client <= 0) { m.out.innerHTML = '<div class="empty">Введите сумму клиента и перевозчика</div>'; return; }
 
     const need = [cCur, pCur].concat(useKick ? [kCur] : []);
-    const lacking = need.filter(c => !rates || !rates[c]);
-    if (lacking.length) { m.out.innerHTML = `<div class="empty">Нет курса НБУ: ${[...new Set(lacking)].join(', ')}</div>`; return; }
+    const lacking = need.filter(c => !hasRate(c));
+    if (lacking.length) { m.out.innerHTML = `<div class="empty">Нет курса НБУ: ${esc([...new Set(lacking)].join(', '))}</div>`; return; }
 
-    const uah = (v, cur) => v * rates[cur];
-    const inC = (v, cur) => uah(v, cur) / rates[cCur];        // перевод в валюту клиента
-
-    const profitUah = uah(client, cCur) - uah(carrier, pCur) - uah(kick + kickVat, kCur);
-    const profit = profitUah / rates[cCur];
+    const profit = client - conv(carrier, pCur, cCur) - conv(kick + kickVat, kCur, cCur);
     const pct = profit / client * 100;
     const cls = profit > 0.004 ? 'pos' : profit < -0.004 ? 'neg' : '';
+
+    // прибыль ещё и в гривне и в выбранной валюте
+    const extras = [];
+    for (const cur of ['UAH', sc]) {
+      if (cur === cCur || extras.some(e => e.cur === cur)) continue;
+      const x = conv(profit, cCur, cur);
+      if (x !== null) extras.push({ cur, text: `≈ ${fmt(x, 2)} ${cur}` });
+    }
 
     const lines = [
       ['Клиент платит', '+', client, cCur],
@@ -451,18 +503,21 @@
     ];
     if (useKick) {
       lines.push(['Откат', '−', kick, kCur]);
-      if (m.kickVat.checked) lines.push([`ПДВ ${Math.round(VAT*100)}% на откат`, '−', kickVat, kCur]);
+      if (withVat) {
+        lines.push([`ПДВ ${VAT_PCT} на откат`, '−', kickVat, kCur]);
+        lines.push(['Откат с ПДВ', '−', kick + kickVat, kCur, true]);
+      }
     }
 
-    const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
     let html = `<button type="button" class="total" id="mTotal" title="Нажмите, чтобы скопировать">
         <span class="cap">Прибыль</span>
         <span class="big num ${cls}">${esc(fmt(profit, 2))} ${esc(cCur)}</span>
-        <span class="sub">${cCur !== 'UAH' ? '≈ ' + esc(fmt(profitUah, 2)) + ' UAH · ' : ''}маржа<span class="badge ${cls}">${esc(fmt(pct, 1))}%</span></span>
+        <span class="sub">${extras.map(e => esc(e.text) + ' · ').join('')}маржа<span class="badge ${cls}">${esc(fmt(pct, 1))}%</span></span>
       </button>`;
-    for (const [name, sign, v, cur] of lines) {
-      const extra = cur !== cCur && v ? `<small>≈ ${esc(fmt(inC(v, cur), 2))} ${esc(cCur)}</small>` : '';
-      html += `<div class="line"><span>${esc(name)}</span><span class="num">${sign} ${esc(fmt(v, 2))} ${esc(cur)}${extra}</span></div>`;
+    for (const [name, sign, v, cur, bold] of lines) {
+      const extra = alsoIn(v, cur);
+      html += `<div class="line${bold ? ' strong' : ''}"><span>${esc(name)}</span>` +
+              `<span class="num">${sign} ${esc(fmt(v, 2))} ${esc(cur)}${extra ? `<small>${esc(extra)}</small>` : ''}</span></div>`;
     }
     m.out.innerHTML = html;
     $('mTotal').addEventListener('click', () => copy(profit.toFixed(2).replace('.', ','), `${fmt(profit, 2)} ${cCur}`));

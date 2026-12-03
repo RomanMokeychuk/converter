@@ -680,7 +680,8 @@
           saveSplit();
         });
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') calcRoute(); });
-        const r = resolved[geoKey(text, isB)];
+        const gk = geoKey(text, isB);
+        const r = resolved[gk] || (gk && store.get('geo.' + gk.toLowerCase()));
         if (r) row.querySelector('.pres').textContent = shortName(r.name);
         const px = row.querySelector('.px');
         px.disabled = isB || list.length <= 1;

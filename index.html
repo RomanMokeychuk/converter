@@ -163,8 +163,15 @@
   .line.strong > span:first-child{color:var(--ink); font-weight:700} .line.strong .cp:not(.alt){font-weight:800}
 
   /* --- разбивка --- */
-  .points{display:flex; flex-direction:column; gap:8px}
-  .pt{display:flex; align-items:center; gap:8px}
+  .points{display:flex; flex-direction:column; gap:12px}
+  .grp{display:flex; flex-direction:column; gap:8px}
+  .grp + .grp{padding-top:12px; border-top:1px solid var(--line)}
+  .ghead{display:flex; justify-content:space-between; align-items:center}
+  .ghead .pill{height:30px; font-size:13px}
+  .grp.b .pin input{border-color:color-mix(in srgb,var(--gold2) 60%,var(--line))}
+  .grp.b .pdot{background:linear-gradient(135deg,var(--gold1),var(--gold2)); color:#1B1712}
+  .pt{display:flex; align-items:flex-start; gap:8px}
+  .pt .pdot{margin-top:10px}
   .pdot{flex:0 0 26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700;
         background:var(--chip); color:var(--muted)}
   .pt.border .pdot{background:linear-gradient(135deg,var(--gold1),var(--gold2)); color:#1B1712}
@@ -181,7 +188,7 @@
   .pt.border .pb{background:linear-gradient(135deg,var(--gold1),var(--gold2)); color:#1B1712}
   .px{font-size:20px; font-weight:400}
   .px:disabled{visibility:hidden}
-  .prow{display:flex; justify-content:space-between; gap:8px}
+  .prow{display:flex; justify-content:flex-end; gap:8px}
   .go{height:40px; padding:0 18px; border-radius:999px; font-weight:700; color:#1B1712;
       background:linear-gradient(135deg,var(--gold1),var(--gold2)); box-shadow:0 4px 12px rgba(232,121,43,.3)}
   .go:disabled{opacity:.6}
@@ -270,10 +277,8 @@
   <!-- ============ РОЗБИВКА ============ -->
   <div class="panel" id="panel-split" role="tabpanel" hidden>
     <section class="card form">
-      <div class="cap">Маршрут</div>
       <div class="points" id="sPoints"></div>
       <div class="prow">
-        <button type="button" class="pill" id="sAdd">+ Точка</button>
         <button type="button" class="go" id="sCalc">Рассчитать км</button>
       </div>
       <div class="smsg" id="sMsg"></div>
@@ -620,49 +625,73 @@
 
   // ---------- разбивка фрахта ----------
   const sp = {
-    list:$('sPoints'), add:$('sAdd'), calc:$('sCalc'), msg:$('sMsg'),
+    list:$('sPoints'), calc:$('sCalc'), msg:$('sMsg'),
     km1:$('sKm1'), km2:$('sKm2'), sum:$('sSum'), cur:$('sCur'), show:$('sShow'), out:$('sResult')
   };
-  let route = store.get('nbu.split') || { points:['Париж','Ягодин','Київ'], border:1, cur:'EUR', show:'UAH' };
+  // маршрут: точки загрузки → пункт пропуска → точки выгрузки
+  let route = store.get('nbu.split') || {};
+  if (!route.load) {                                   // перенос со старого формата
+    const pts = route.points || [];
+    const bi = route.border || 1;
+    route = { ...route, load: pts.slice(0, bi).length ? pts.slice(0, bi) : ['Париж'],
+              border: pts[bi] || 'Ягодин', unload: pts.slice(bi + 1).length ? pts.slice(bi + 1) : ['Київ'] };
+    delete route.points;
+  }
+  route.cur ||= 'EUR'; route.show ||= 'UAH';
   const resolved = {};                               // текст точки → {lat, lon, name}
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   function saveSplit(){ store.set('nbu.split', route); }
 
-  function renderPoints(){
-    const n = route.points.length;
-    route.border = Math.min(Math.max(route.border, 1), n - 2);
+  const allPoints = () => [...route.load, route.border, ...route.unload];
+
+  function renderPoints(focusKind){
+    const groups = [
+      { kind:'load',   title:'Загрузка',       letter:'↑', ph:'Город загрузки (напр. Париж)' },
+      { kind:'border', title:'Пункт пропуска', letter:'',  ph:'Напр. Ягодин' },
+      { kind:'unload', title:'Выгрузка',       letter:'↓', ph:'Город выгрузки (напр. Київ)' }
+    ];
     const frag = document.createDocumentFragment();
-    route.points.forEach((text, i) => {
-      const isB = i === route.border;
-      const row = document.createElement('div');
-      row.className = 'pt' + (isB ? ' border' : '');
-      row.innerHTML = `<span class="pdot"></span><div class="pin"><input autocomplete="off"><small class="pres"></small></div>` +
-                      `<button type="button" class="pb" title="Пункт пропуска (граница)">ПП</button>` +
-                      `<button type="button" class="px" title="Удалить точку" aria-label="Удалить точку">×</button>`;
-      row.querySelector('.pdot').textContent = i === 0 ? 'А' : i === n - 1 ? 'Б' : (isB ? '⛳' : i);
-      const inp = row.querySelector('input');
-      inp.value = text;
-      inp.placeholder = i === 0 ? 'Откуда (напр. Париж)' : i === n - 1 ? 'Куда (напр. Київ)' : isB ? 'Пункт пропуска (напр. Ягодин)' : 'Промежуточная точка';
-      if (isB) inp.setAttribute('list', 'borderList');
-      inp.addEventListener('input', () => { route.points[i] = inp.value; saveSplit(); });
-      inp.addEventListener('keydown', e => { if (e.key === 'Enter') calcRoute(); });
-      const r = resolved[geoKey(text, isB)];
-      if (r) row.querySelector('.pres').textContent = shortName(r.name);
-      const pb = row.querySelector('.pb');
-      pb.disabled = i === 0 || i === n - 1;
-      pb.style.visibility = pb.disabled ? 'hidden' : '';
-      pb.addEventListener('click', () => { route.border = i; saveSplit(); renderPoints(); });
-      const px = row.querySelector('.px');
-      px.disabled = n <= 3;
-      px.addEventListener('click', () => {
-        route.points.splice(i, 1);
-        if (route.border >= i && route.border > 1) route.border--;
-        saveSplit(); renderPoints();
+    let focusEl = null;
+    for (const g of groups) {
+      const isB = g.kind === 'border';
+      const list = isB ? [route.border] : route[g.kind];
+      const box = document.createElement('div');
+      box.className = 'grp' + (isB ? ' b' : '');
+      box.innerHTML = `<div class="ghead"><span class="cap"></span>${isB ? '' : '<button type="button" class="pill">+ Добавить</button>'}</div>`;
+      box.querySelector('.cap').textContent = g.title;
+      if (!isB) box.querySelector('.pill').addEventListener('click', () => {
+        route[g.kind].push(''); saveSplit(); renderPoints(g.kind);
       });
-      frag.append(row);
-    });
+
+      list.forEach((text, i) => {
+        const row = document.createElement('div');
+        row.className = 'pt';
+        row.innerHTML = `<span class="pdot"></span><div class="pin"><input autocomplete="off"><small class="pres"></small></div>` +
+                        `<button type="button" class="px" title="Удалить точку" aria-label="Удалить точку">×</button>`;
+        row.querySelector('.pdot').textContent = isB ? 'ПП' : g.letter + (list.length > 1 ? i + 1 : '');
+        const inp = row.querySelector('input');
+        inp.value = text;
+        inp.placeholder = list.length > 1 && !isB ? `${g.title} ${i + 1}` : g.ph;
+        if (isB) inp.setAttribute('list', 'borderList');
+        inp.addEventListener('input', () => {
+          if (isB) route.border = inp.value; else route[g.kind][i] = inp.value;
+          row.querySelector('.pres').textContent = '';
+          saveSplit();
+        });
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') calcRoute(); });
+        const r = resolved[geoKey(text, isB)];
+        if (r) row.querySelector('.pres').textContent = shortName(r.name);
+        const px = row.querySelector('.px');
+        px.disabled = isB || list.length <= 1;
+        px.addEventListener('click', () => { route[g.kind].splice(i, 1); saveSplit(); renderPoints(); });
+        box.append(row);
+        if (focusKind === g.kind && i === list.length - 1) focusEl = inp;
+      });
+      frag.append(box);
+    }
     sp.list.replaceChildren(frag);
+    if (focusEl) focusEl.focus();
   }
 
   const shortName = name => name.split(', ').filter((p, i, a) => i < 2 || i === a.length - 1).join(', ');
@@ -689,13 +718,14 @@
   function setMsg(html, isErr){ sp.msg.className = 'smsg' + (isErr ? ' err' : ''); sp.msg.innerHTML = html; }
 
   async function calcRoute(){
-    const pts = route.points.map(t => t.trim());
+    const pts = allPoints().map(t => t.trim());
+    const bIdx = route.load.length;
     if (pts.some(t => !t)) { setMsg('Заполните все точки маршрута', true); return; }
     sp.calc.disabled = true;
     setMsg('Ищу точки на карте…');
     try {
       const geo = [];
-      for (let i = 0; i < pts.length; i++) geo.push(await geocode(geoKey(pts[i], i === route.border)));
+      for (let i = 0; i < pts.length; i++) geo.push(await geocode(geoKey(pts[i], i === bIdx)));
       renderPoints();
       setMsg('Считаю расстояние…');
       const coords = geo.map(g => `${g.lon.toFixed(5)},${g.lat.toFixed(5)}`).join(';');
@@ -703,8 +733,8 @@
       const data = await res.json();
       if (data.code !== 'Ok') throw new Error('Маршрут не найден');
       const legs = data.routes[0].legs.map(l => l.distance / 1000);
-      const k1 = legs.slice(0, route.border).reduce((a, b) => a + b, 0);
-      const k2 = legs.slice(route.border).reduce((a, b) => a + b, 0);
+      const k1 = legs.slice(0, bIdx).reduce((a, b) => a + b, 0);
+      const k2 = legs.slice(bIdx).reduce((a, b) => a + b, 0);
       sp.km1.value = Math.round(k1);
       sp.km2.value = Math.round(k2);
       route.km1 = sp.km1.value; route.km2 = sp.km2.value; saveSplit();
@@ -762,11 +792,6 @@
     if (route.km1) sp.km1.value = route.km1;
     if (route.km2) sp.km2.value = route.km2;
     renderPoints();
-    sp.add.addEventListener('click', () => {
-      route.points.splice(route.points.length - 1, 0, '');   // новая точка перед конечной
-      saveSplit(); renderPoints();
-      sp.list.querySelectorAll('input')[route.points.length - 2].focus();
-    });
     sp.calc.addEventListener('click', calcRoute);
     for (const el of [sp.km1, sp.km2]) el.addEventListener('input', () => { route.km1 = sp.km1.value; route.km2 = sp.km2.value; saveSplit(); calcSplit(); });
     sp.sum.addEventListener('input', calcSplit);

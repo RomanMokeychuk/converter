@@ -96,7 +96,7 @@
          transition:.2s; pointer-events:none; white-space:nowrap}
   .toast.show{opacity:1; transform:translate(-50%,0)}
   /* --- вкладки и дата --- */
-  .tabs{display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:16px; background:var(--chip); margin-bottom:12px}
+  .tabs{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:16px; background:var(--chip); margin-bottom:12px}
   .tabs button{height:38px; border-radius:12px; font-weight:600; font-size:15px; color:var(--muted); transition:.2s}
   .tabs button[aria-selected="true"]{background:var(--card); color:var(--ink); box-shadow:0 2px 8px rgba(0,0,0,.08)}
   .datebar{display:flex; justify-content:space-between; align-items:center; gap:8px; margin:0 4px 12px}
@@ -162,6 +162,40 @@
   .line small{display:block; color:var(--muted); font-size:12px}
   .line.strong > span:first-child{color:var(--ink); font-weight:700} .line.strong .cp:not(.alt){font-weight:800}
 
+  /* --- разбивка --- */
+  .points{display:flex; flex-direction:column; gap:8px}
+  .pt{display:flex; align-items:center; gap:8px}
+  .pdot{flex:0 0 26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700;
+        background:var(--chip); color:var(--muted)}
+  .pt.border .pdot{background:linear-gradient(135deg,var(--gold1),var(--gold2)); color:#1B1712}
+  .pin{flex:1; min-width:0}
+  .pin input{width:100%; height:46px; padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--soft);
+             font-size:16px; outline:none}
+  .pin input:focus{border-color:var(--gold2)}
+  .pt.border .pin input{border-color:color-mix(in srgb,var(--gold2) 60%,var(--line))}
+  .pres{display:block; margin:3px 4px 0; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .pres:empty{display:none}
+  .pres.bad{color:var(--err)}
+  .pb,.px{flex:0 0 auto; height:46px; min-width:46px; padding:0 10px; border-radius:12px; background:var(--chip); color:var(--muted);
+          font-weight:700; font-size:13px}
+  .pt.border .pb{background:linear-gradient(135deg,var(--gold1),var(--gold2)); color:#1B1712}
+  .px{font-size:20px; font-weight:400}
+  .px:disabled{visibility:hidden}
+  .prow{display:flex; justify-content:space-between; gap:8px}
+  .go{height:40px; padding:0 18px; border-radius:999px; font-weight:700; color:#1B1712;
+      background:linear-gradient(135deg,var(--gold1),var(--gold2)); box-shadow:0 4px 12px rgba(232,121,43,.3)}
+  .go:disabled{opacity:.6}
+  .smsg{font-size:13px; color:var(--muted)}
+  .smsg:empty{display:none}
+  .smsg.err{color:var(--err)}
+  .smsg a{color:var(--accent)}
+  .kmgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .kmgrid > .f{min-width:0}
+  .bar{display:flex; height:8px; border-radius:999px; overflow:hidden; background:var(--chip); margin:10px 4px 2px}
+  .bar i{display:block; background:linear-gradient(90deg,var(--gold1),var(--gold2))}
+  .part{padding:14px 14px 12px; border-top:1px solid var(--line)}
+  .part > .cap{display:flex; justify-content:space-between; padding:0 4px; margin-bottom:4px}
+
   @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important} }
 </style>
 </head>
@@ -169,12 +203,13 @@
 <div class="app">
   <header>
     <img src="icons/logo.svg" alt="" width="44" height="44">
-    <div class="brand"><b>Курсор</b><span>Курсы НБУ и маржа в один тап</span></div>
+    <div class="brand"><b>Курсор</b><span>Курсы НБУ, маржа и розбивка фрахта</span></div>
   </header>
 
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="conv">Конвертер</button>
     <button type="button" role="tab" data-tab="margin">Маржа</button>
+    <button type="button" role="tab" data-tab="split">Розбивка</button>
   </nav>
 
   <div class="datebar">
@@ -231,6 +266,44 @@
 
     <section class="list profit" id="mResult" aria-live="polite"></section>
   </div>
+
+  <!-- ============ РОЗБИВКА ============ -->
+  <div class="panel" id="panel-split" role="tabpanel" hidden>
+    <section class="card form">
+      <div class="cap">Маршрут</div>
+      <div class="points" id="sPoints"></div>
+      <div class="prow">
+        <button type="button" class="pill" id="sAdd">+ Точка</button>
+        <button type="button" class="go" id="sCalc">Рассчитать км</button>
+      </div>
+      <div class="smsg" id="sMsg"></div>
+    </section>
+
+    <section class="card form">
+      <div class="kmgrid">
+        <div class="f"><label class="cap" for="sKm1">До границы, км</label>
+          <div class="money"><input id="sKm1" class="num" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
+        <div class="f"><label class="cap" for="sKm2">После границы, км</label>
+          <div class="money"><input id="sKm2" class="num" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
+      </div>
+      <div class="f">
+        <label class="cap" for="sSum">Фрахт за весь рейс</label>
+        <div class="money"><input id="sSum" class="num" inputmode="decimal" autocomplete="off" placeholder="0"><select id="sCur" aria-label="Валюта фрахта"></select></div>
+      </div>
+      <div class="showin">
+        <label class="cap" for="sShow">Показывать также в</label>
+        <select id="sShow"></select>
+      </div>
+    </section>
+
+    <section class="list" id="sResult" aria-live="polite"></section>
+  </div>
+  <datalist id="borderList">
+    <option value="Ягодин"><option value="Рава-Руська"><option value="Краковець"><option value="Шегині">
+    <option value="Устилуг"><option value="Угринів"><option value="Грушів"><option value="Смільниця">
+    <option value="Чоп"><option value="Ужгород"><option value="Лужанка"><option value="Порубне">
+    <option value="Дякове"><option value="Паланка"><option value="Рені">
+  </datalist>
 
   <footer id="status" role="status">Загрузка…</footer>
 </div>
@@ -345,6 +418,7 @@
     }
     convert();
     calcMargin();
+    calcSplit();
   }
 
   function setStatus(text, isError){
@@ -470,8 +544,7 @@
     `<button type="button" class="cp ${cls}" data-copy="${esc(Math.abs(v).toFixed(2).replace('.', ','))}" data-label="${esc(fmt(Math.abs(v), 2) + ' ' + cur)}" title="Скопировать">` +
     `${sign ? sign + ' ' : ''}${esc(fmt(v, 2))} ${esc(cur)}</button>`;
   // та же сумма в выбранной валюте (пусто, если валюта та же)
-  function alsoCp(v, cur, cls = 'alt'){
-    const sc = m.showCur.value;
+  function alsoCp(v, cur, cls = 'alt', sc = m.showCur.value){
     if (!v || cur === sc) return '';
     const x = conv(v, cur, sc);
     return x === null ? `<span class="cp alt">нет курса ${esc(sc)}</span>` : cp(x, sc, cls);
@@ -545,21 +618,174 @@
     if (b) copy(b.dataset.copy, b.dataset.label);
   });
 
+  // ---------- разбивка фрахта ----------
+  const sp = {
+    list:$('sPoints'), add:$('sAdd'), calc:$('sCalc'), msg:$('sMsg'),
+    km1:$('sKm1'), km2:$('sKm2'), sum:$('sSum'), cur:$('sCur'), show:$('sShow'), out:$('sResult')
+  };
+  let route = store.get('nbu.split') || { points:['Париж','Ягодин','Київ'], border:1, cur:'EUR', show:'UAH' };
+  const resolved = {};                               // текст точки → {lat, lon, name}
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function saveSplit(){ store.set('nbu.split', route); }
+
+  function renderPoints(){
+    const n = route.points.length;
+    route.border = Math.min(Math.max(route.border, 1), n - 2);
+    const frag = document.createDocumentFragment();
+    route.points.forEach((text, i) => {
+      const isB = i === route.border;
+      const row = document.createElement('div');
+      row.className = 'pt' + (isB ? ' border' : '');
+      row.innerHTML = `<span class="pdot"></span><div class="pin"><input autocomplete="off"><small class="pres"></small></div>` +
+                      `<button type="button" class="pb" title="Пункт пропуска (граница)">ПП</button>` +
+                      `<button type="button" class="px" title="Удалить точку" aria-label="Удалить точку">×</button>`;
+      row.querySelector('.pdot').textContent = i === 0 ? 'А' : i === n - 1 ? 'Б' : (isB ? '⛳' : i);
+      const inp = row.querySelector('input');
+      inp.value = text;
+      inp.placeholder = i === 0 ? 'Откуда (напр. Париж)' : i === n - 1 ? 'Куда (напр. Київ)' : isB ? 'Пункт пропуска (напр. Ягодин)' : 'Промежуточная точка';
+      if (isB) inp.setAttribute('list', 'borderList');
+      inp.addEventListener('input', () => { route.points[i] = inp.value; saveSplit(); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') calcRoute(); });
+      const r = resolved[geoKey(text, isB)];
+      if (r) row.querySelector('.pres').textContent = shortName(r.name);
+      const pb = row.querySelector('.pb');
+      pb.disabled = i === 0 || i === n - 1;
+      pb.style.visibility = pb.disabled ? 'hidden' : '';
+      pb.addEventListener('click', () => { route.border = i; saveSplit(); renderPoints(); });
+      const px = row.querySelector('.px');
+      px.disabled = n <= 3;
+      px.addEventListener('click', () => {
+        route.points.splice(i, 1);
+        if (route.border >= i && route.border > 1) route.border--;
+        saveSplit(); renderPoints();
+      });
+      frag.append(row);
+    });
+    sp.list.replaceChildren(frag);
+  }
+
+  const shortName = name => name.split(', ').filter((p, i, a) => i < 2 || i === a.length - 1).join(', ');
+  // пункт пропуска ищем в Украине, если страна не указана
+  const geoKey = (text, isBorder) => {
+    const t = text.trim();
+    return isBorder && !t.includes(',') ? `${t}, Україна` : t;
+  };
+
+  async function geocode(q){
+    if (resolved[q]) return resolved[q];
+    const cached = store.get('geo.' + q.toLowerCase());
+    if (cached) return (resolved[q] = cached);
+    await sleep(1100);                                // правила Nominatim: не чаще 1 запроса в секунду
+    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=uk&q=' + encodeURIComponent(q));
+    if (!res.ok) throw new Error('Сервис адресов недоступен');
+    const arr = await res.json();
+    if (!arr.length) throw new Error(`Не найдено: «${q}»`);
+    const g = { lat: +arr[0].lat, lon: +arr[0].lon, name: arr[0].display_name };
+    store.set('geo.' + q.toLowerCase(), g);
+    return (resolved[q] = g);
+  }
+
+  function setMsg(html, isErr){ sp.msg.className = 'smsg' + (isErr ? ' err' : ''); sp.msg.innerHTML = html; }
+
+  async function calcRoute(){
+    const pts = route.points.map(t => t.trim());
+    if (pts.some(t => !t)) { setMsg('Заполните все точки маршрута', true); return; }
+    sp.calc.disabled = true;
+    setMsg('Ищу точки на карте…');
+    try {
+      const geo = [];
+      for (let i = 0; i < pts.length; i++) geo.push(await geocode(geoKey(pts[i], i === route.border)));
+      renderPoints();
+      setMsg('Считаю расстояние…');
+      const coords = geo.map(g => `${g.lon.toFixed(5)},${g.lat.toFixed(5)}`).join(';');
+      const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=false`);
+      const data = await res.json();
+      if (data.code !== 'Ok') throw new Error('Маршрут не найден');
+      const legs = data.routes[0].legs.map(l => l.distance / 1000);
+      const k1 = legs.slice(0, route.border).reduce((a, b) => a + b, 0);
+      const k2 = legs.slice(route.border).reduce((a, b) => a + b, 0);
+      sp.km1.value = Math.round(k1);
+      sp.km2.value = Math.round(k2);
+      route.km1 = sp.km1.value; route.km2 = sp.km2.value; saveSplit();
+      const gmaps = 'https://www.google.com/maps/dir/' + pts.map(encodeURIComponent).join('/');
+      setMsg(`Расстояние по дорогам (легковой маршрут). Можно поправить км вручную · <a href="${gmaps}" target="_blank" rel="noopener">проверить в Google Maps</a>`);
+      calcSplit();
+    } catch (e) {
+      setMsg(esc(e.message === 'Failed to fetch' ? 'Нет связи с сервисом карт, попробуйте ещё раз' : e.message), true);
+    } finally {
+      sp.calc.disabled = false;
+    }
+  }
+
+  function calcSplit(){
+    const k1 = parseAmount(sp.km1.value) || 0, k2 = parseAmount(sp.km2.value) || 0, total = k1 + k2;
+    const sum = parseAmount(sp.sum.value);
+    const cur = sp.cur.value, sc = sp.show.value;
+    if (!total) { sp.out.innerHTML = '<div class="empty">Рассчитайте маршрут или введите км вручную</div>'; return; }
+
+    const p1 = k1 / total, p2 = k2 / total;
+    let html = `<div class="total">
+        <div class="cap">Всего <button type="button" class="cp alt" data-copy="${Math.round(total)}" data-label="${esc(fmt(total, 0))} км">${esc(fmt(total, 0))} км</button></div>
+        <div class="bar"><i style="width:${(p1 * 100).toFixed(2)}%"></i></div>
+        <div class="line" style="border:0; padding:4px 4px 0"><span>до границы ${esc(fmt(p1 * 100, 1))}%</span><span>после ${esc(fmt(p2 * 100, 1))}%</span></div>
+      </div>`;
+
+    if (sum === null || sum <= 0) {
+      html += '<div class="empty">Введите сумму фрахта</div>';
+    } else if (!hasRate(cur) || (sc !== cur && !hasRate(sc))) {
+      html += '<div class="empty">Нет курса НБУ для выбранной валюты</div>';
+    } else {
+      // округляем первую часть, вторую считаем как остаток — сумма сходится до копейки
+      const a1 = Math.round(sum * p1 * 100) / 100;
+      const a2 = Math.round((sum - a1) * 100) / 100;
+      const part = (title, km, amount) => `<div class="part">
+          <div class="cap"><span>${title}</span><span>${esc(fmt(km, 0))} км</span></div>
+          <div class="pair">${cp(amount, cur, 'big2')}${alsoCp(amount, cur, 'mid alt', sc)}</div>
+        </div>`;
+      html += part('До границы', k1, a1) + part('После границы', k2, a2);
+      const perKm = sum / total;
+      html += `<div class="line"><span>Ставка за км</span><span class="amts">${cp(perKm, cur + '/км')}${alsoCp(perKm, cur, 'alt', sc).replace(/ ([A-Z]{3})<\/button>$/, ' $1/км</button>')}</span></div>`;
+      html += `<div class="line"><span>Весь фрахт</span><span class="amts">${cp(sum, cur)}${alsoCp(sum, cur, 'alt', sc)}</span></div>`;
+      html += `<div class="tip">Нажмите на сумму, чтобы скопировать</div>`;
+    }
+    sp.out.innerHTML = html;
+  }
+
+  function initSplit(){
+    for (const sel of [sp.cur, sp.show])
+      for (const [code, [flag]] of Object.entries(myCurrencies)) sel.add(new Option(`${flag} ${code}`, code));
+    sp.cur.value = myCurrencies[route.cur] ? route.cur : 'EUR';
+    sp.show.value = myCurrencies[route.show] ? route.show : 'UAH';
+    if (route.km1) sp.km1.value = route.km1;
+    if (route.km2) sp.km2.value = route.km2;
+    renderPoints();
+    sp.add.addEventListener('click', () => {
+      route.points.splice(route.points.length - 1, 0, '');   // новая точка перед конечной
+      saveSplit(); renderPoints();
+      sp.list.querySelectorAll('input')[route.points.length - 2].focus();
+    });
+    sp.calc.addEventListener('click', calcRoute);
+    for (const el of [sp.km1, sp.km2]) el.addEventListener('input', () => { route.km1 = sp.km1.value; route.km2 = sp.km2.value; saveSplit(); calcSplit(); });
+    sp.sum.addEventListener('input', calcSplit);
+    for (const el of [sp.cur, sp.show]) el.addEventListener('change', () => { route.cur = sp.cur.value; route.show = sp.show.value; saveSplit(); calcSplit(); });
+  }
+
   // ---------- вкладки ----------
   const tabBtns = document.querySelectorAll('.tabs button');
   function showTab(tab, focus){
-    if (tab !== 'margin') tab = 'conv';
+    if (!['conv', 'margin', 'split'].includes(tab)) tab = 'conv';
     tabBtns.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
-    $('panel-conv').hidden = tab !== 'conv';
-    $('panel-margin').hidden = tab !== 'margin';
+    for (const t of ['conv', 'margin', 'split']) $('panel-' + t).hidden = tab !== t;
     store.set('nbu.tab', tab);
-    if (focus) (tab === 'conv' ? amountInput : m.client).focus({ preventScroll: true });
+    if (focus) ({ conv: amountInput, margin: m.client, split: sp.sum })[tab].focus({ preventScroll: true });
   }
   tabBtns.forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab, true)));
 
   // ---------- старт ----------
   initMargin();
-  showTab(location.hash === '#margin' ? 'margin' : store.get('nbu.tab'), true);
+  initSplit();
+  showTab(location.hash.slice(1) || store.get('nbu.tab'), true);
   renderChips();
   dateInput.value = todayIso();
   dateInput.max = shiftIso(todayIso(), 1);

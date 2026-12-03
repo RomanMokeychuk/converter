@@ -724,11 +724,13 @@
     const cur = sp.cur.value, sc = sp.show.value;
     if (!total) { sp.out.innerHTML = '<div class="empty">Рассчитайте маршрут или введите км вручную</div>'; return; }
 
-    const p1 = k1 / total, p2 = k2 / total;
+    // проценты округляем до целых (в сумме ровно 100), по ним же делим фрахт
+    const r1 = Math.round(k1 / total * 100), r2 = 100 - r1;
+    const p1 = r1 / 100, p2 = r2 / 100;
     let html = `<div class="total">
         <div class="cap">Всего <button type="button" class="cp alt" data-copy="${Math.round(total)}" data-label="${esc(fmt(total, 0))} км">${esc(fmt(total, 0))} км</button></div>
         <div class="bar"><i style="width:${(p1 * 100).toFixed(2)}%"></i></div>
-        <div class="line" style="border:0; padding:4px 4px 0"><span>до границы ${esc(fmt(p1 * 100, 1))}%</span><span>после ${esc(fmt(p2 * 100, 1))}%</span></div>
+        <div class="line" style="border:0; padding:4px 4px 0"><span>до границы ${r1}%</span><span style="color:var(--muted)">после ${r2}%</span></div>
       </div>`;
 
     if (sum === null || sum <= 0) {
@@ -739,11 +741,11 @@
       // округляем первую часть, вторую считаем как остаток — сумма сходится до копейки
       const a1 = Math.round(sum * p1 * 100) / 100;
       const a2 = Math.round((sum - a1) * 100) / 100;
-      const part = (title, km, amount) => `<div class="part">
-          <div class="cap"><span>${title}</span><span>${esc(fmt(km, 0))} км</span></div>
+      const part = (title, km, pct, amount) => `<div class="part">
+          <div class="cap"><span>${title} · ${pct}%</span><span>${esc(fmt(km, 0))} км</span></div>
           <div class="pair">${cp(amount, cur, 'big2')}${alsoCp(amount, cur, 'mid alt', sc)}</div>
         </div>`;
-      html += part('До границы', k1, a1) + part('После границы', k2, a2);
+      html += part('До границы', k1, r1, a1) + part('После границы', k2, r2, a2);
       const perKm = sum / total;
       html += `<div class="line"><span>Ставка за км</span><span class="amts">${cp(perKm, cur + '/км')}${alsoCp(perKm, cur, 'alt', sc).replace(/ ([A-Z]{3})<\/button>$/, ' $1/км</button>')}</span></div>`;
       html += `<div class="line"><span>Весь фрахт</span><span class="amts">${cp(sum, cur)}${alsoCp(sum, cur, 'alt', sc)}</span></div>`;
